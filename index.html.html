@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard de Ordens de Serviço — Manutenção | ARTEC Malhas</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f8f7f4;--surface:#ffffff;--surface1:#f2f1ed;--surface2:#ffffff;
+  --text:#0b0b0b;--text2:#52514e;--text3:#898781;
+  --border:rgba(11,11,11,0.10);--border-s:rgba(11,11,11,0.18);--border-ss:rgba(11,11,11,0.28);
+  --accent:#185fa5;--accent-bg:#e6f1fb;--accent-text:#185fa5;
+  --purple:#6a3fc9;--purple-bg:#eeedfe;
+  --danger:#a32d2d;--danger-bg:#fcebeb;
+  --success:#0f6e56;--success-bg:#e1f5ee;
+  --warning-bg:#faeeda;--warning-text:#854f0b;
+  --radius:10px;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#111110;--surface:#1a1a19;--surface1:#222221;--surface2:#2a2a28;
+    --text:#ffffff;--text2:#c3c2b7;--text3:#898781;
+    --border:rgba(255,255,255,0.10);--border-s:rgba(255,255,255,0.18);--border-ss:rgba(255,255,255,0.28);
+    --accent:#3987e5;--accent-bg:#0c3460;--accent-text:#7ab8f5;
+    --purple:#a888f0;--purple-bg:#241a45;
+    --danger:#e66767;--danger-bg:#501313;
+    --success:#1d9e75;--success-bg:#04342c;
+    --warning-bg:#412402;--warning-text:#fac775;
+  }
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;color:var(--text);background:var(--bg);min-height:100vh}
+.container{max-width:1440px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:16px;border-bottom:0.5px solid var(--border)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand img{height:38px}
+.brand-title{font-size:16px;font-weight:600}
+.badge-period{background:var(--accent-bg);color:var(--accent-text);font-size:11.5px;font-weight:700;padding:4px 11px;border-radius:20px;letter-spacing:.01em;white-space:nowrap}
+.brand-sub{font-size:12px;color:var(--text2);margin-top:1px}
+.btn{height:34px;padding:0 14px;border-radius:var(--radius);border:0.5px solid var(--border-s);background:var(--surface);cursor:pointer;font-size:13px;color:var(--text);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:all .15s}
+.btn:hover{background:var(--surface1)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{opacity:.92}
+.file-info{font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px}
+.file-info b{color:var(--text)}
+
+.dropzone{border:1.5px dashed var(--border-ss);border-radius:16px;padding:60px 20px;text-align:center;background:var(--surface);cursor:pointer;transition:all .15s}
+.dropzone:hover,.dropzone.drag{background:var(--accent-bg);border-color:var(--accent)}
+.dropzone i{font-size:38px;color:var(--text3);display:block;margin-bottom:12px}
+.dropzone h3{font-size:16px;font-weight:600;margin-bottom:6px}
+.dropzone p{font-size:13px;color:var(--text2);max-width:440px;margin:0 auto}
+
+#dash{display:none}
+
+.kpi-row{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
+@media(max-width:1100px){.kpi-row{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:640px){.kpi-row{grid-template-columns:repeat(2,1fr)}}
+.month-filter{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-4px 0 18px}
+.month-filter .mf-lbl{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.03em;font-weight:600;margin-right:2px}
+.month-btn{height:30px;padding:0 13px;border-radius:20px;border:0.5px solid var(--border-s);background:var(--surface);color:var(--text2);font-size:12.5px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap}
+.month-btn:hover:not(:disabled){background:var(--surface1);color:var(--text)}
+.month-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.month-btn:disabled{opacity:.38;cursor:not-allowed}
+.kpi{background:var(--surface);border:0.5px solid var(--border);border-radius:14px;padding:14px 16px}
+.kpi .lbl{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.03em;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:5px}
+.kpi .val{font-size:24px;font-weight:700;line-height:1.1}
+.kpi .sub{font-size:11.5px;color:var(--text2);margin-top:4px}
+.kpi.accent{background:var(--accent-bg)}
+.kpi.accent .val{color:var(--accent-text)}
+.kpi.success{background:var(--success-bg)}
+.kpi.success .val{color:var(--success)}
+.kpi.warning{background:var(--warning-bg)}
+.kpi.warning .val{color:var(--warning-text)}
+.kpi.purple{background:var(--purple-bg)}
+.kpi.purple .val{color:var(--purple)}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.grid.full{grid-template-columns:1fr}
+.grid.thirds{grid-template-columns:1fr 1fr 1fr}
+@media(max-width:1000px){.grid,.grid.thirds{grid-template-columns:1fr}}
+.card{background:var(--surface);border:0.5px solid var(--border);border-radius:14px;padding:16px 18px}
+.card h3{font-size:13.5px;font-weight:600;margin-bottom:2px}
+.card .desc{font-size:11.5px;color:var(--text3);margin-bottom:12px}
+.chart-wrap{position:relative;width:100%}
+.chart-wrap.h260{height:260px}
+.chart-wrap.h300{height:300px}
+.chart-wrap.h340{height:340px}
+
+.tipo-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:8px}
+.tipo-col-title{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;margin-bottom:6px;padding-bottom:6px;border-bottom:1.5px solid var(--border)}
+.tipo-col-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.tipo-col-count{margin-left:auto;font-size:11px;color:var(--text3);font-weight:500}
+.diag-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+@media(max-width:640px){.diag-stats{grid-template-columns:repeat(2,1fr)}}
+.diag-stat{border-radius:12px;padding:10px 12px;text-align:center}
+.diag-stat .n{font-size:22px;font-weight:700;line-height:1.1}
+.diag-stat .t{font-size:11px;margin-top:3px;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
+.diag-eficaz{background:var(--success-bg);color:var(--success)}
+.diag-reincidente{background:var(--danger-bg);color:var(--danger)}
+.diag-aguardando{background:var(--accent-bg);color:var(--accent-text)}
+.diag-aberto{background:var(--warning-bg);color:var(--warning-text)}
+.rank-list{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+.rank-item{display:flex;align-items:center;gap:10px;padding:7px 4px;border-radius:8px}
+.rank-item:hover{background:var(--surface1)}
+.rank-pos{width:22px;height:22px;border-radius:50%;background:var(--surface1);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--text2);flex-shrink:0}
+.rank-item:nth-child(1) .rank-pos{background:#f6d365;color:#7a5b00}
+.rank-item:nth-child(2) .rank-pos{background:#dfe3e8;color:#4a4f57}
+.rank-item:nth-child(3) .rank-pos{background:#e7c199;color:#6b3f10}
+.rank-name{flex:1;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank-bar-wrap{flex:1;height:7px;background:var(--surface1);border-radius:4px;overflow:hidden;max-width:120px}
+.rank-bar{height:100%;border-radius:4px}
+.rank-val{font-size:12.5px;font-weight:700;width:30px;text-align:right;flex-shrink:0}
+
+.tbl-wrap{overflow-x:auto;border:0.5px solid var(--border);border-radius:12px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{padding:8px 10px;text-align:left;font-weight:500;font-size:11px;color:var(--text2);background:var(--surface1);border-bottom:0.5px solid var(--border);white-space:nowrap;position:sticky;top:0}
+td{padding:7px 10px;border-bottom:0.5px solid var(--border);vertical-align:middle;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--surface1)}
+.badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:20px;font-size:11px;font-weight:500;white-space:nowrap}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar input,.toolbar select{height:32px;font-size:13px;padding:0 10px;border-radius:var(--radius);border:0.5px solid var(--border);background:var(--surface);color:var(--text);outline:none}
+.toolbar input{min-width:220px}
+.toolbar input:focus,.toolbar select:focus{border-color:var(--accent)}
+.section-toggle{display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none}
+.section-toggle i{transition:transform .15s}
+.section-toggle.closed i{transform:rotate(-90deg)}
+#raw-body{margin-top:12px}
+#raw-body.hidden{display:none}
+.empty{padding:30px;text-align:center;color:var(--text3);font-size:13px}
+.badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:20px;font-size:11px;font-weight:500;white-space:nowrap}
+.diag-badge{font-weight:700}
+.detail-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--text3);font-weight:600;margin-bottom:3px}
+.detail-txt{font-size:13px;color:var(--text);white-space:pre-wrap;background:var(--surface1);border-radius:8px;padding:9px 11px}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:100;align-items:flex-start;justify-content:center;overflow-y:auto;padding:40px 16px}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);border-radius:16px;border:0.5px solid var(--border);max-width:560px;width:100%;padding:22px 24px;position:relative}
+.modal h2{font-size:16px;font-weight:600;margin-bottom:16px;padding-right:26px}
+.modal-close{position:absolute;top:18px;right:18px;cursor:pointer;color:var(--text3);font-size:18px;background:none;border:none}
+.modal-close:hover{color:var(--text)}
+.raw-row{cursor:pointer}
+::-webkit-scrollbar{height:8px;width:8px}
+::-webkit-scrollbar-thumb{background:var(--border-ss);border-radius:4px}
+
+/* ========== IMPRESSÃO ========== */
+@media print{
+  @page{ size: A4 landscape; margin: 9mm; }
+  *{ -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
+  html,body{ background:#fff !important; color:#0b0b0b !important; }
+  :root{
+    --bg:#ffffff;--surface:#ffffff;--surface1:#f2f1ed;--surface2:#ffffff;
+    --text:#0b0b0b;--text2:#3a3a38;--text3:#5f5e5a;
+    --border:#c9c8c2;--border-s:#a9a8a2;--border-ss:#8a8983;
+    --accent:#185fa5;--accent-bg:#e6f1fb;--accent-text:#0f4677;
+    --purple:#6a3fc9;--purple-bg:#eeedfe;
+    --danger:#a32d2d;--danger-bg:#fcebeb;
+    --success:#0f6e56;--success-bg:#e1f5ee;
+    --warning-bg:#faeeda;--warning-text:#854f0b;
+  }
+  .container{max-width:100%;padding:0}
+  header{border-bottom:2.5px solid #0b0b0b;padding-bottom:12px;margin-bottom:16px}
+  .brand-title{font-size:22px}
+  .brand-sub{font-size:13px}
+  .badge-period{font-size:14px;padding:5px 14px;border:1.5px solid var(--accent)}
+  #print-btn, #clear-btn, #file-input, .file-info, #drop-area, #raw-card, #month-filter{ display:none !important; }
+
+  .kpi-row{grid-template-columns:repeat(6,1fr) !important; gap:10px; margin-bottom:16px}
+  .kpi{border:1.5px solid #0b0b0b !important; break-inside:avoid; page-break-inside:avoid; padding:12px 14px}
+  .kpi .lbl{font-size:12px}
+  .kpi .val{font-size:30px}
+  .kpi .sub{font-size:12px}
+
+  .grid, .grid.full, .grid.thirds{ grid-template-columns:1fr 1fr !important; gap:16px; margin-bottom:16px}
+  .grid.full{ grid-template-columns:1fr !important; }
+  .card{ border:1.5px solid #0b0b0b !important; break-inside:avoid; page-break-inside:avoid; padding:16px 18px}
+  .card h3{ font-size:19px }
+  .card .desc{ font-size:13.5px }
+  .chart-wrap{ height:320px !important }
+  .chart-wrap.h300, .chart-wrap.h260, .chart-wrap.h340{ height:320px !important }
+
+  .rank-item{ padding:9px 4px; font-size:15px }
+  .rank-pos{ width:26px;height:26px;font-size:13px }
+  .rank-name{ font-size:15px }
+  .rank-val{ font-size:16px;width:36px }
+  .rank-bar-wrap{ height:9px }
+  .tipo-cols{ grid-template-columns:repeat(2,1fr) !important; gap:20px }
+  .tipo-col-title{ font-size:15px }
+  .tipo-col-count{ font-size:12.5px }
+
+  canvas{ max-width:100% !important }
+  .grid + .card, .card{ page-break-before:auto }
+
+  .diag-stat{ border:1.5px solid #0b0b0b !important }
+  .diag-stat .n{ font-size:26px }
+  .diag-stat .t{ font-size:12px }
+  #recurrence-window{ border-color:#0b0b0b }
+  .modal-bg{ display:none !important }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand">
+      <img src="LOGO_PLACEHOLDER" alt="ARTEC Malhas">
+      <div>
+        <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+          <div class="brand-title">Dashboard de Ordens de Serviço — Manutenção</div>
+          <span id="period-badge" class="badge-period" style="display:none"></span>
+        </div>
+        <div class="brand-sub" id="header-sub">Carregue o Excel semanal para gerar o acompanhamento</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <div class="file-info" id="file-info" style="display:none"></div>
+      <input type="file" id="file-input" accept=".xlsx,.xls" style="display:none" onchange="handleFile(this.files[0])">
+      <button class="btn" id="print-btn" style="display:none" onclick="printDashboard()"><i class="ti ti-printer"></i>Imprimir</button>
+      <button class="btn" id="clear-btn" style="display:none" onclick="clearAllData()" title="Apaga todo o histórico acumulado"><i class="ti ti-trash"></i></button>
+      <button class="btn primary" onclick="document.getElementById('file-input').click()"><i class="ti ti-upload"></i>Carregar Excel</button>
+    </div>
+  </header>
+
+  <div id="drop-area">
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('file-input').click()">
+      <i class="ti ti-file-spreadsheet"></i>
+      <h3>Arraste o Excel aqui ou clique para selecionar</h3>
+      <p>Use o mesmo modelo de planilha de ordens de serviço (colunas: Nº da O.S, Data da O.S., Máquina, Operador Abertura, Tipo Manutenção, Status O.S., Operador Fechamento, etc). Toda semana, é só carregar o arquivo mais recente para atualizar o painel.</p>
+    </div>
+  </div>
+
+  <div id="dash">
+    <div class="kpi-row" id="kpi-row"></div>
+    <div class="month-filter" id="month-filter"></div>
+
+    <div class="grid full">
+      <div class="card">
+        <h3>Evolução de ordens por semana</h3>
+        <div class="desc">Quantidade de ordens abertas em cada semana do período carregado</div>
+        <div class="chart-wrap h300"><canvas id="ch-week"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Evolução de ordens por mês</h3>
+        <div class="desc">Quantidade de ordens abertas em cada mês do período carregado</div>
+        <div class="chart-wrap h260"><canvas id="ch-month"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Concluídas vs. em aberto</h3>
+        <div class="desc">Situação geral de todas as ordens do arquivo carregado</div>
+        <div class="chart-wrap h260"><canvas id="ch-status"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid full">
+      <div class="card">
+        <h3>Ordens por tipo de manutenção</h3>
+        <div class="desc">Total de ordens abertas por tipo, separadas entre concluídas e ainda em aberto</div>
+        <div class="chart-wrap h300"><canvas id="ch-tipo"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Ranking — Operador de Abertura</h3>
+        <div class="desc">Quem mais abre ordens de serviço</div>
+        <div id="rank-abertura" class="rank-list"></div>
+      </div>
+      <div class="card">
+        <h3>Ranking — Máquinas</h3>
+        <div class="desc">Máquinas com mais ordens registradas</div>
+        <div id="rank-maquina" class="rank-list"></div>
+      </div>
+    </div>
+
+    <div class="grid full">
+      <div class="card">
+        <h3>Ranking — Técnicos por tipo de manutenção</h3>
+        <div class="desc">Quem mais executa e conclui serviços, separado por especialidade</div>
+        <div id="rank-tecnico-tipo" class="tipo-cols"></div>
+      </div>
+    </div>
+
+    <div class="grid full">
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <div>
+            <h3><i class="ti ti-stethoscope" style="margin-right:4px"></i>Diagnóstico técnico automático</h3>
+            <div class="desc">Categorização do problema e avaliação de eficácia da solução, por regras — não substitui o julgamento do técnico</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text2)">
+            Janela de reincidência:
+            <select id="recurrence-window" onchange="RECURRENCE_WINDOW=parseInt(this.value);renderDiagnostico(visibleRows())" style="height:30px;font-size:12.5px;padding:0 8px;border-radius:8px;border:0.5px solid var(--border);background:var(--surface);color:var(--text)">
+              <option value="7">7 dias</option>
+              <option value="15" selected>15 dias</option>
+              <option value="30">30 dias</option>
+              <option value="60">60 dias</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="diag-stats" id="diag-stats"></div>
+
+        <div class="grid" style="margin:16px 0 0">
+          <div>
+            <div class="tipo-col-title" style="border:none;padding-bottom:2px">Categorias de problema mais frequentes</div>
+            <div class="chart-wrap h260"><canvas id="ch-categoria"></canvas></div>
+          </div>
+          <div>
+            <div class="tipo-col-title" style="border:none;padding-bottom:2px">Máquinas com soluções reincidentes</div>
+            <div class="desc" style="margin-bottom:8px">Problema voltou a ocorrer na mesma categoria dentro da janela definida</div>
+            <div id="rank-reincidencia" class="rank-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="raw-card">
+      <div class="section-toggle" id="raw-toggle" onclick="toggleRaw()">
+        <div>
+          <h3>Todas as ordens (dados carregados)</h3>
+          <div class="desc" style="margin-bottom:0">Clique para expandir/recolher a lista completa</div>
+        </div>
+        <i class="ti ti-chevron-down"></i>
+      </div>
+      <div id="raw-body" class="hidden">
+        <div class="toolbar" style="margin-top:14px">
+          <input type="text" id="raw-search" placeholder="Buscar OS, máquina, operador, problema..." oninput="renderRawTable(visibleRows())">
+          <select id="raw-f-tipo" onchange="renderRawTable(visibleRows())"><option value="">Todos os tipos</option></select>
+          <select id="raw-f-status" onchange="renderRawTable(visibleRows())"><option value="">Todos os status</option></select>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr>
+              <th>Nº OS</th><th>Data Abertura</th><th>Máquina</th><th>Tipo</th>
+              <th>Operador Abertura</th><th>Técnico</th><th>Status</th><th>Setor</th><th>Dias Aberto</th>
+              <th>Categoria</th><th>Eficácia</th>
+            </tr></thead>
+            <tbody id="raw-tbody"></tbody>
+          </table>
+          <div id="raw-empty" class="empty" style="display:none">Nenhum registro encontrado</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-detail" onclick="closeOsDetailBg(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeOsDetail()"><i class="ti ti-x"></i></button>
+    <h2 id="detail-title">Detalhe da OS</h2>
+    <div id="detail-body"></div>
+  </div>
+</div>
+
+<script>
+const LOGO_B64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAACWCAMAAAAL34HQAAAAhFBMVEUAAAD7+/v6+voxMTE7OzvIyMgGBgYhISEODg4rKyvz8/Ph4eHY2NiNjY2Hh4cYGBgcHBy7u7t2dnaysrLl5eUSEhLQ0NDj4+NFRUXw8PBPT09sbGw9PT3Ozs4lJSUtLS2Xl5d8fHxeXl5TU1OoqKhbW1uenp5mZma0tLRwcHC/v7+amppQ2123AAAJJUlEQVR4nO1aidKivBLVAGELqxGICp/Ipvj+73ezoBIE5XP+qfFWcWpqZgwhOemT7nQSVqsFCxYsWLBgwYIFCxYsWPD/Dd341wyeYChNEJj/msUAfuEgArRvo7W3rfV6/XW0XMoKfCetL7XWl9JaRJyLL6b110WEupokVZEcMjhRwf+hNZLqtDMetCat5alJQRvzJhpjNRTenT5dg65szfGc2jbGdhQcd8/LnKGGx00b2bQK2fg0wueOowFGK64dijyTqpthGdHGECpzdbxDf1+mrDt0dg4TxIzDFVmAKbLmPZGgkGrCLNfw+lbBcihrJb7X53/sRKpuP1rDjvncrdGk1v1dfP0ZY7W99EgB/pe9N/ptaITTFcAV7UZBawl9WkpJeFnXINkchj16Oe6PiZzHshA/6I+866Z5DFEPQJ8BUlYvaemBJT+z2sH0Mygr+e3tmLlCaixA7KjdBBHqKESPIXa0gGVHaYri0qNlPynGhFvEwgzpvXpWdtKgNEJE/L/U+93BC+7siKIUYdp3PcZqpZA1LvMk8z0/S642f8dy7uZitGiJfUwyPVOqhD3YFqfqzNmi8ERReXdLcAUBuqhZlrg27x+HfZV+EC+0NJc2qJyuNilGaUGtPN092WuEPrYvW8uqfV4FiooQwi5AKJDhVjnhb4OAk18ZJ/FT6zmq4Qg9ApVzhdvTdSL0+f3BwEbM2OrWVUfLGc7LsXBqlFy1Vrk3xie35T6aT4SxUv9R9Cp03bFN+aS50xAijtMahlOVT2ZSPWbAmc8J7f6y4fDR4NMcKhIc3l9wG84raw1owZAbuufw8CSiyt1TfzQu68Zf/RYVH3J6c59fiGi2zDRx1S8SgTe//T7xt0jza1YrNWZvRrf58QsRE5tZou2vRNuAT6W6C03Q4T+jiTXpFRSbe/7tzfki8oi0to5SdBSOF3RUty3/uRkNoO9pAZnWuLUAfdCntb2ywIwbybNCLiLqJpeO+U/nl5Rgpu5CHpz7tMA8a/lnHvF2UjUWb6jndSFT5RqC/W84bZOLE0S2WJhniDi0VtayEiQvzSceuUgXEAqxOMvMXwDqRa1hAO6L9gciqikrSZVeJWg0WLieWCMuYjVSVvNg7oMY9NKRj0Tc8aXmLGY39Ew1qfbumYtIQkEr563H2WoOYBIwQ4nExsLWhyLubFZSmr66a3KnblmGSiwuAMnFInnkvcyj5bssvWDZDWrdSi3whyIWiJXglE5PKXdl1hK0tiLtifXVe2wdkZaRlmY3Bg8QfyJiBym3JGjfp4VmLM5wL8YWXUzR8+xw+iQit9btj8iqcNSWx3xfCNm2IsMYT0dl0BlBW7Hae6L/cTgVIgJAcGwj7Xx0m91B0fubss5a+P3c8ko+0bVHNv6HIpKNuy8SxdS3xpNW23quJybMfdZ4/2jiD0W0C2MysTNckei/34o7vPXAe5R8LKLCw2n8IoTThIxvLpLpKl1FsTnOe+P7WMSMp3iDpVru7SQc4W1uamDuOH36H4vob3jwy1+ciSfCQ93pGgImYbSsfnz7PLGpWYlVeqtJZCJylO9O8xWeL4B+Sx+LCC/kedchw0eclvZurVa4tUA/4/9YRObVtDUplx8AllxE/KIKx4+g9Z+IuMoCHk7LF2vLnm8x7rn9FLaYe+Jgys8XEUnZVc6Xw/iF/7NtN2v96RhHBoz4+uXKAWKOiDnhwVOicBB+XU7vAv2NCBHjxyEPHLkWUW/QM0WseHZFXOmkgPoic8ZaWl18tbefFdt/YN2jGxw9pyx4VtPfRc0UUYl4/pJK5upyG1L/PHpNyqA36CzokvJGeL+3r8dWSB4D6aLu3A2f4FkiiuAJgFapSnF72aDS8kDYhjvT90xlF24QIJfHa7CyRM4T14Vi7poa49HVii6wfEJobqUo6qFxUmuWiPAUd6lVbD9mmH+1eCFLdVMN2eKMtO3pBI/W7TzU5sej4/OM7024kHYUReiW1L8VcaXX91S0f0i5sZ6yU3mr87Ox5KdoNOYbeTw8O6Uob4pPichnV5eL9v3xpyaP7HS4u+PmUs6Dp+OOC3cltroOhJvYwf6+HOl0UwosMkJrpdS29URrtT2xo+l+Iu8MTkL8o/2oQIKpTAjqp1qzicVA2I1B0bvL8PKSoq7G3Niv6LYrSrWr5ExQCc8R7lpLA/fwFNK9qkS8At1r5T8vEiHPLC45w6VSdLmZrccwvuZDT1dUJRteohi+erq15o+9Cf3Dnj/ne60FCxYsmAFP/UJkq0r7QuQrT/lC/P7GZcGCBQt+Aagkg1N/PVFm3Yb/VWQayGUWOUg/uL78j5Fp61CmdSHav0/Mx2i130ALfCetvy4i1E0z24p/R2bt1jTNp+PjURH9zBzb+Hm0gfFi/8XedVcjjO1zkzgIx8FuUNNrzjGO2/2geExEe4MwqocHkHrYYhyXw3Zh1cY4dScN7JfAbtsY4AhrG2Slifx+dra1ILJwMSgesZYVnTUC2kHelKSobRFIBycRKqLdoum7RX8Dcl2vNEAcxS/Q8HAGVkmmH4LhNcAYLaT6mUOswfG2X6m6ntB25WadNSoydfoonNK60A5OxGZ2vq5Hv8upcCRfA0x5oh6AfDUCF7TS72375gOgjtYu5rSOY7Wh3zzTGvdEb7N2noUx/HwdySXlm09tBrSerWUcwjMCM2i1gtZxOI29nRvYQKYFq/XL66EerWKMFlTPBLetNVNEbwMGtGARWDjQBrRW8ErW56mPYVdvRTTPVtCYp1+IOKC1Q1ZdZOFARDoLj9jSpi9FX4sI9ySlYyrm0BoVkU4idrm7H1qLVg0JSCd1fC0ijWrs4nKE1kwRdcS/BByhxb95nfzw7bWIegtYgJ9lrVERs5hfX++fRKRIYjB5E/taRGotZ9xaM0Wk1mLfazVDa7HvEQqyHg1yMq1iJJzCC7b3mZKTtyKGnJY/FBEeLZRkynVAyzi6VUNXlskrvAGtoSdmNY0PWkxa+cro2VrhhCeqAUGBRshZ7jWwiAXwcTJCbMOSrc7K9cqibrMJB7mNHwZR1LqD/YPnbgaL965k15JGvhl8cgAVt43STSh/Fw+TUovOp1cBdcGCBQsWLFiwYMGCBQsWLFiwYMGCBX+O/wHmpLjxcV8vagAAAABJRU5ErkJggg==";
+document.querySelector('.brand img').src = LOGO_B64;
+if(window.ChartDataLabels) Chart.register(ChartDataLabels);
+
+// ========== ESTADO ==========
+let ROWS = [];       // registros normalizados
+let charts = {};
+const STORE_KEY = 'artec_dash_ordens_v1';
+let SELECTED_MONTH = null; // {y, m} do mês selecionado no filtro, ou null = todos os meses carregados
+
+function visibleRows(){
+  if(!SELECTED_MONTH) return ROWS;
+  return ROWS.filter(r=>r.dataAbertura && r.dataAbertura.getFullYear()===SELECTED_MONTH.y && r.dataAbertura.getMonth()===SELECTED_MONTH.m);
+}
+
+const COL_CANDIDATES = {
+  os: ['nº da o.s','no da o.s','n° da o.s','numero da os','nº da os','n da o.s'],
+  dataAbertura: ['data da o.s.','data da os','data abertura','data da o.s'],
+  maquina: ['maquina'],
+  operAbertura: ['operador abertura'],
+  tipo: ['tipo manutencao','tipo de manutencao'],
+  problema: ['problema apresentado','problema'],
+  status: ['status o.s.','status os','status o.s'],
+  setor: ['setor'],
+  prioridade: ['prioridade'],
+  tecnico: ['operador fechamento'],
+  dataAtend: ['data atendimento'],
+  solucao: ['solucao apresentada','solucao'],
+  obsTecnica: ['observacao tecnica','observacoes tecnicas','obs tecnica','obs. tecnica','nota tecnica','observacao'],
+  dataFecha: ['data fechamento'],
+  diasAberto: ['dias em aberto']
+};
+function normHeader(s){
+  return String(s||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+}
+function findColIndex(headers, candidates){
+  const normed = headers.map(normHeader);
+  for(const cand of candidates){
+    const i = normed.indexOf(cand);
+    if(i>=0) return i;
+  }
+  for(const cand of candidates){
+    const i = normed.findIndex(h=>h.includes(cand));
+    if(i>=0) return i;
+  }
+  return -1;
+}
+
+const TIPO_COLORS = {
+  'Mecânica':'#6a3fc9','Elétrica':'#185fa5','Predial':'#c9843f',
+  'Preventiva Mecânica':'#0f6e56','Preventiva Elétrica':'#0f8e96'
+};
+const FALLBACK_PALETTE = ['#a32d2d','#854f0b','#3b6d11','#993556','#534ab7','#0f6e56','#185fa5'];
+function tipoColor(t,i){ return TIPO_COLORS[t] || FALLBACK_PALETTE[i % FALLBACK_PALETTE.length]; }
+
+// ========== UPLOAD / DRAG & DROP ==========
+const dz = document.getElementById('dropzone');
+['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('drag');}));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('drag');}));
+dz.addEventListener('drop',e=>{
+  const f = e.dataTransfer.files[0];
+  if(f) handleFile(f);
+});
+
+let LOADED_FILES = [];
+
+function handleFile(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (e)=>{
+    try{
+      const wb = XLSX.read(e.target.result, {type:'array', cellDates:true});
+      let sheetName = wb.SheetNames[0];
+      for(const name of wb.SheetNames){
+        const first = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, range:0})[0] || [];
+        if(findColIndex(first.map(h=>String(h||'')), COL_CANDIDATES.os) >= 0){ sheetName = name; break; }
+      }
+      const sheet = wb.Sheets[sheetName];
+      const grid = XLSX.utils.sheet_to_json(sheet, {header:1, defval:null});
+      const headers = (grid[0]||[]).map(h=>String(h||'').trim());
+      const body = grid.slice(1).filter(r=>r.some(c=>c!==null && c!==''));
+      const idx = {};
+      Object.entries(COL_CANDIDATES).forEach(([key,cands])=>{ idx[key] = findColIndex(headers, cands); });
+      if(idx.os<0 || idx.dataAbertura<0){
+        alert('Não encontrei as colunas esperadas (ex: "Nº da O.S", "Data da O.S."). Verifique se este é o modelo correto de planilha.');
+        return;
+      }
+      const newRows = body.map(r=>normalizeRow(r, idx)).filter(x=>x.os);
+
+      // Acumula: mescla pelo Nº da O.S. (não substitui o histórico já carregado)
+      const map = new Map(ROWS.map(r=>[r.os, r]));
+      let added=0, updated=0;
+      newRows.forEach(r=>{
+        if(map.has(r.os)) updated++; else added++;
+        map.set(r.os, r);
+      });
+      ROWS = Array.from(map.values());
+
+      LOADED_FILES.push({fileName:file.name, loadedAt:new Date().toISOString(), added, updated, rowsInFile:newRows.length});
+      localStorage.setItem(STORE_KEY, JSON.stringify({rows:ROWS, files:LOADED_FILES}));
+
+      document.getElementById('file-info').style.display='';
+      document.getElementById('file-info').innerHTML = `<i class="ti ti-file-check" style="color:var(--success)"></i> <b>${file.name}</b> · ${added} nova(s), ${updated} atualizada(s) · ${ROWS.length} ordens no total`;
+      renderAll();
+    }catch(err){
+      console.error(err);
+      alert('Não foi possível ler este arquivo. Verifique se é um Excel válido no modelo esperado.');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function clearAllData(){
+  if(!confirm('Isso vai apagar TODOS os dados acumulados no painel (todos os meses carregados até agora). Essa ação não pode ser desfeita. Deseja continuar?')) return;
+  ROWS = [];
+  LOADED_FILES = [];
+  localStorage.removeItem(STORE_KEY);
+  document.getElementById('file-info').style.display='none';
+  document.getElementById('print-btn').style.display='none';
+  document.getElementById('clear-btn').style.display='none';
+  document.getElementById('dash').style.display='none';
+  document.getElementById('drop-area').style.display='block';
+}
+
+function toDate(v){
+  if(!v) return null;
+  if(v instanceof Date) return isNaN(v) ? null : v;
+  const d = new Date(v);
+  return isNaN(d) ? null : d;
+}
+function cleanStr(v){ return v===null||v===undefined ? '' : String(v).trim(); }
+
+function normalizeRow(r, idx){
+  const status = cleanStr(r[idx.status]) || 'Não informado';
+  const problema = cleanStr(r[idx.problema]);
+  const solucao = idx.solucao>=0 ? cleanStr(r[idx.solucao]) : '';
+  const obsTecnica = idx.obsTecnica>=0 ? cleanStr(r[idx.obsTecnica]) : '';
+  return {
+    os: cleanStr(r[idx.os]),
+    dataAbertura: toDate(r[idx.dataAbertura]),
+    maquina: cleanStr(r[idx.maquina]) || 'Não informado',
+    operAbertura: cleanStr(r[idx.operAbertura]) || 'Não informado',
+    tipo: cleanStr(r[idx.tipo]) || 'Não informado',
+    problema: problema,
+    status: status,
+    setor: cleanStr(r[idx.setor]) || 'Não informado',
+    tecnico: cleanStr(r[idx.tecnico]) || 'Não informado',
+    dataFechamento: idx.dataFecha>=0 ? toDate(r[idx.dataFecha]) : null,
+    solucao: solucao,
+    obsTecnica: obsTecnica,
+    diasAberto: idx.diasAberto>=0 ? (parseFloat(r[idx.diasAberto])||0) : null,
+    categoria: categorizeProblem(problema+' '+solucao+' '+obsTecnica)
+  };
+}
+function isConcluded(row){ return row.status.toLowerCase().startsWith('conclu'); }
+
+// ========== DIAGNÓSTICO AUTOMÁTICO (offline, baseado em regras) ==========
+// Categorias e dicas gerais de manutenção industrial têxtil (Rama, HT, felpadeira,
+// secadeira, estamparia, foulard, molinelo). São sugestões de ponto de partida para
+// o técnico avaliar — não substituem o manual do fabricante nem o diagnóstico presencial.
+const CATEGORY_RULES = [
+  { nome:'Térmica / Aquecimento', cor:'#a32d2d',
+    palavras:['temperatura','termopar','termostato','resisten','queimador','chama','gas','vapor','caldeira','superaquec','nao aquece','nao esquenta','aquecimento','estufa','fornalha','umidific','resfri'],
+    dicas:[
+      'Testar continuidade e calibração do termopar/termostato',
+      'Medir resistência elétrica de aquecimento (ohms) e isolamento',
+      'Verificar ignição, bico e alimentação do queimador (gás/vapor)',
+      'Checar isolamento térmico e possíveis pontos de perda de calor'
+    ]},
+  { nome:'Elétrica / Automação', cor:'#185fa5',
+    palavras:['sensor','inversor','contator','disjuntor','curto','fiacao','fiação','encoder','clp','plc','painel eletrico','rele','relé','fusivel','fusível','placa','tensao','tensão','falha eletrica','energia','cabo eletrico','ihm','botao','botão','nao liga','parou de funcionar','automatico','automático','programad','desarm'],
+    dicas:[
+      'Verificar fiação e conexões quanto a folga, oxidação ou rompimento',
+      'Medir tensão e corrente no circuito/motor envolvido',
+      'Testar sinal e limpeza do sensor (proximidade/óptico)',
+      'Checar parâmetros do inversor e contatos de contator/relé'
+    ]},
+  { nome:'Mecânica / Transmissão', cor:'#6a3fc9',
+    palavras:['correia','corrente','engrenagem','redutor','rolamento','mancal','polia','eixo','acoplamento','folga','desalinh','ruido','ruído','vibra','quebrou','trincou','travou','travamento','desgaste mecanico','mola','trava','solto','soltou','escova','encavalo'],
+    dicas:[
+      'Verificar tensão e alinhamento de correias/correntes',
+      'Lubrificar e verificar folga de rolamentos e mancais',
+      'Checar alinhamento de eixos e acoplamentos',
+      'Inspecionar desgaste de engrenagens do redutor e escovas de contato'
+    ]},
+  { nome:'Pneumática / Hidráulica / Fluidos', cor:'#0f8e96',
+    palavras:['cilindro','valvula','válvula','ar comprimido','pneumatic','hidraulic','oleo','óleo','vazamento','mangueira','pressao','pressão','bomba','filtro','obstru','entupi','pistao','pistão'],
+    dicas:[
+      'Verificar vazamentos em mangueiras, conexões e vedações',
+      'Checar pressão de ar/óleo conforme especificação',
+      'Inspecionar válvulas e cilindros quanto a desgaste',
+      'Verificar nível, troca e qualidade do óleo/fluido, e limpeza de filtros'
+    ]},
+  { nome:'Têxtil / Processo', cor:'#854f0b',
+    palavras:['tecido','enrugad','tensao do tecido','rolo','cilindro de arraste','estampa','tingimento','felpa','banho','rapport','rocha','quadro','tela de estampa','encolhimento','faca','cortador','ourela','molinelo','foulard','enfraldador','borracha','picota'],
+    dicas:[
+      'Verificar regulagem de tensão e alinhamento do tecido',
+      'Inspecionar rolos/cilindros de arraste e lâminas/facas quanto a desgaste',
+      'Conferir receita/parâmetros de processo (tempo, temperatura, dosagem, banho)',
+      'Checar registro de cor/rapport na estamparia, se aplicável'
+    ]},
+  { nome:'Estrutural / Desgaste', cor:'#5f5e5a',
+    palavras:['quebrad','trincad','desgastad','corroid','corroíd','empenad','estrutura','chassi','solda','fissura'],
+    dicas:[
+      'Avaliar necessidade de solda ou reforço estrutural',
+      'Verificar corrosão e desgaste de peças e suportes',
+      'Inspecionar fixações, parafusos e apoios soltos'
+    ]}
+];
+const CATEGORY_OUTROS = { nome:'Outros / Não classificado', cor:'#898781',
+  dicas:['Nenhuma palavra-chave reconhecida automaticamente — recomenda-se revisão manual do técnico.'] };
+
+function normText(s){
+  return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+}
+function categorizeProblem(text){
+  const t = normText(text);
+  if(!t.trim()) return CATEGORY_OUTROS.nome;
+  for(const cat of CATEGORY_RULES){
+    if(cat.palavras.some(p=>t.includes(p))) return cat.nome;
+  }
+  return CATEGORY_OUTROS.nome;
+}
+function categoryInfo(nome){
+  return CATEGORY_RULES.find(c=>c.nome===nome) || CATEGORY_OUTROS;
+}
+
+// Palavras genéricas demais para indicar recorrência real de um problema
+const DIAG_STOPWORDS = new Set(['para','com','sem','nao','está','esta','foi','ser','tem','muito','pouco','fazer',
+  'verificar','verifica','trocar','troca','favor','boa','tarde','dia','manutencao','manutenção','problema','maquina','máquina',
+  'houve','apresentou','apresentando','fazendo','sendo','pela','pelo','desta','deste','pois','quando']);
+function significantWords(text){
+  return normText(text).split(/[^a-z0-9]+/).filter(w=>w.length>=4 && !DIAG_STOPWORDS.has(w));
+}
+function shareSignificantWord(a,b){
+  const wa = new Set(significantWords(a));
+  return significantWords(b).some(w=>wa.has(w));
+}
+
+// Janela de reincidência (dias) usada para avaliar eficácia da solução
+let RECURRENCE_WINDOW = 15;
+
+function computeEfficacy(rows, windowDays){
+  const allDates = [];
+  rows.forEach(r=>{ if(r.dataAbertura) allDates.push(r.dataAbertura); if(r.dataFechamento) allDates.push(r.dataFechamento); });
+  const refDate = allDates.length ? new Date(Math.max(...allDates)) : new Date();
+
+  const byMachine = {};
+  rows.forEach(r=>{
+    if(!byMachine[r.maquina]) byMachine[r.maquina] = [];
+    byMachine[r.maquina].push(r);
+  });
+
+  const result = new Map();
+  Object.values(byMachine).forEach(list=>{
+    list.sort((a,b)=>(a.dataAbertura?a.dataAbertura.getTime():0)-(b.dataAbertura?b.dataAbertura.getTime():0));
+    list.forEach((r,i)=>{
+      if(!isConcluded(r) || !r.dataFechamento){
+        result.set(r.os, {status: isConcluded(r) ? 'Aguardando avaliação' : 'Em aberto', motivo: isConcluded(r) ? 'Sem data de fechamento registrada.' : 'Ordem ainda em aberto.'});
+        return;
+      }
+      const limite = new Date(r.dataFechamento.getTime() + windowDays*86400000);
+      const recorrencia = list.find(o=> o!==r && o.dataAbertura && o.categoria===r.categoria &&
+        o.dataAbertura.getTime() > r.dataFechamento.getTime() && o.dataAbertura.getTime() <= limite.getTime() &&
+        shareSignificantWord(r.problema, o.problema));
+      if(recorrencia){
+        const dias = Math.round((recorrencia.dataAbertura - r.dataFechamento)/86400000);
+        result.set(r.os, {status:'Reincidente', motivo:`Problema semelhante reabriu ${dias} dia(s) depois, na OS ${recorrencia.os}.`, recorrenciaOs: recorrencia.os});
+      } else if(refDate.getTime() >= limite.getTime()){
+        result.set(r.os, {status:'Eficaz', motivo:`Sem reincidência semelhante em ${windowDays} dias após o fechamento.`});
+      } else {
+        const faltam = Math.round((limite - refDate)/86400000);
+        result.set(r.os, {status:'Aguardando avaliação', motivo:`Ainda dentro da janela de observação (faltam ${faltam} dia(s)).`});
+      }
+    });
+  });
+  return result;
+}
+
+// ========== AGRUPAMENTOS ==========
+function mondayOf(d){
+  const dt = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = dt.getDay();
+  const diff = (day===0 ? -6 : 1-day);
+  dt.setDate(dt.getDate()+diff);
+  return dt;
+}
+function fmtShort(d){ return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'); }
+const MONTH_NAMES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const MONTH_FULL = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+function periodLabel(dates){
+  if(!dates.length) return '';
+  const months = [...new Set(dates.map(d=>d.getFullYear()+'-'+d.getMonth()))]
+    .map(k=>{ const [y,m]=k.split('-').map(Number); return {y,m}; })
+    .sort((a,b)=>(a.y-b.y)||(a.m-b.m));
+  const first = months[0], last = months[months.length-1];
+  if(first.y===last.y && first.m===last.m) return MONTH_FULL[first.m]+' de '+first.y;
+  return MONTH_FULL[first.m]+'/'+first.y+' – '+MONTH_FULL[last.m]+'/'+last.y;
+}
+
+// Meses exibidos como botão de filtro (maio a dezembro)
+const FILTER_MONTHS = [4,5,6,7,8,9,10,11];
+
+function renderMonthFilter(){
+  const el = document.getElementById('month-filter');
+  if(!el) return;
+  const dates = ROWS.filter(r=>r.dataAbertura).map(r=>r.dataAbertura);
+  if(!dates.length){ el.innerHTML=''; return; }
+  // Ano de referência: o ano mais frequente entre as ordens carregadas
+  const yearCounts = {};
+  dates.forEach(d=>{ const y=d.getFullYear(); yearCounts[y]=(yearCounts[y]||0)+1; });
+  const year = Number(Object.entries(yearCounts).sort((a,b)=>b[1]-a[1])[0][0]);
+  const monthsWithData = new Set(dates.map(d=>d.getFullYear()+'-'+d.getMonth()));
+
+  const allBtn = `<button class="month-btn ${SELECTED_MONTH===null?'active':''}" onclick="setMonthFilter(null)">Todos os meses</button>`;
+  const monthBtns = FILTER_MONTHS.map(m=>{
+    const hasData = monthsWithData.has(year+'-'+m);
+    const active = SELECTED_MONTH && SELECTED_MONTH.y===year && SELECTED_MONTH.m===m;
+    return `<button class="month-btn ${active?'active':''}" onclick="setMonthFilter(${year},${m})" ${hasData?'':'disabled'} title="${hasData?'':'Sem ordens carregadas neste mês'}">${MONTH_FULL[m]}</button>`;
+  }).join('');
+  el.innerHTML = `<span class="mf-lbl">Filtrar mês:</span>` + allBtn + monthBtns;
+}
+
+function setMonthFilter(y,m){
+  SELECTED_MONTH = (y===null || y===undefined) ? null : {y,m};
+  renderAll();
+}
+
+function weeklySeries(rows){
+  const withDate = rows.filter(r=>r.dataAbertura);
+  const map = {};
+  withDate.forEach(r=>{
+    const mon = mondayOf(r.dataAbertura);
+    const key = mon.getTime();
+    if(!map[key]) map[key] = {monday:mon, count:0};
+    map[key].count++;
+  });
+  return Object.values(map).sort((a,b)=>a.monday-b.monday);
+}
+function monthlySeries(rows){
+  const withDate = rows.filter(r=>r.dataAbertura);
+  const map = {};
+  withDate.forEach(r=>{
+    const key = r.dataAbertura.getFullYear()+'-'+r.dataAbertura.getMonth();
+    if(!map[key]) map[key] = {y:r.dataAbertura.getFullYear(), m:r.dataAbertura.getMonth(), count:0};
+    map[key].count++;
+  });
+  return Object.values(map).sort((a,b)=> (a.y-b.y) || (a.m-b.m));
+}
+function rankBy(rows, field, topN){
+  const map = {};
+  rows.forEach(r=>{
+    const k = r[field];
+    if(!k || k==='Não informado') return;
+    map[k] = (map[k]||0)+1;
+  });
+  return Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,topN||10);
+}
+function tipoBreakdown(rows){
+  const map = {};
+  rows.forEach(r=>{
+    if(!map[r.tipo]) map[r.tipo] = {concluida:0, aberta:0};
+    if(isConcluded(r)) map[r.tipo].concluida++; else map[r.tipo].aberta++;
+  });
+  return Object.entries(map).sort((a,b)=>(b[1].concluida+b[1].aberta)-(a[1].concluida+a[1].aberta));
+}
+
+// ========== RENDER ==========
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+
+function renderAll(){
+  document.getElementById('drop-area').style.display='none';
+  document.getElementById('dash').style.display='block';
+  document.getElementById('print-btn').style.display='inline-flex';
+  document.getElementById('clear-btn').style.display='inline-flex';
+  const dates = ROWS.filter(r=>r.dataAbertura).map(r=>r.dataAbertura);
+  const min = dates.length? new Date(Math.min(...dates)) : null;
+  const max = dates.length? new Date(Math.max(...dates)) : null;
+  document.getElementById('header-sub').textContent = (min && max
+    ? `Período: ${fmtShort(min)} a ${fmtShort(max)} · ${ROWS.length} ordens carregadas`
+    : `${ROWS.length} ordens carregadas`) + (SELECTED_MONTH ? ` · Exibindo ${MONTH_FULL[SELECTED_MONTH.m]}/${SELECTED_MONTH.y}` : '');
+  const periodBadge = document.getElementById('period-badge');
+  const label = SELECTED_MONTH ? (MONTH_FULL[SELECTED_MONTH.m]+' de '+SELECTED_MONTH.y) : periodLabel(dates);
+  if(label){ periodBadge.textContent = label; periodBadge.style.display='inline-flex'; }
+  else { periodBadge.style.display='none'; }
+
+  renderMonthFilter();
+  const view = visibleRows();
+
+  renderKpis(view);
+  renderWeekChart(view);
+  renderMonthChart(view);
+  renderStatusDonut(view);
+  renderTipoChart(view);
+  renderRanking('rank-abertura','operAbertura',10,'var(--accent)', view);
+  renderTecnicoByTipo(view);
+  renderRanking('rank-maquina','maquina',10,'#c9843f', view);
+  renderDiagnostico(view);
+  populateRawFilters(view);
+  renderRawTable(view);
+}
+
+function renderKpis(rows=ROWS){
+  const total = rows.length;
+  const concluded = rows.filter(isConcluded).length;
+  const open = total - concluded;
+  const pct = total ? Math.round(concluded/total*100) : 0;
+
+  const weeks = weeklySeries(rows);
+  const lastWeek = weeks[weeks.length-1];
+  const prevWeek = weeks[weeks.length-2];
+  let trendHtml = '';
+  if(lastWeek && prevWeek){
+    const delta = lastWeek.count - prevWeek.count;
+    const arrow = delta>0 ? '<i class="ti ti-trending-up" style="color:var(--danger)"></i>' : (delta<0 ? '<i class="ti ti-trending-down" style="color:var(--success)"></i>' : '<i class="ti ti-minus"></i>');
+    trendHtml = `${arrow} ${delta>0?'+':''}${delta} vs. semana anterior`;
+  }
+
+  const topAbertura = rankBy(rows,'operAbertura',1)[0];
+  const topTecnico = rankBy(rows,'tecnico',1)[0];
+
+  const kpis = [
+    {cls:'', lbl:'<i class="ti ti-clipboard-list"></i> Total de ordens', val: total, sub: min_max_sub()},
+    {cls:'success', lbl:'<i class="ti ti-circle-check"></i> Concluídas', val: concluded, sub: pct+'% do total'},
+    {cls:'warning', lbl:'<i class="ti ti-clock-exclamation"></i> Em aberto', val: open, sub: (100-pct)+'% do total'},
+    {cls:'accent', lbl:'<i class="ti ti-calendar-week"></i> Última semana', val: lastWeek?lastWeek.count:0, sub: trendHtml || 'Sem histórico anterior'},
+    {cls:'purple', lbl:'<i class="ti ti-user-plus"></i> Top abertura', val: topAbertura?topAbertura[1]:0, sub: topAbertura?topAbertura[0]:'–'},
+    {cls:'purple', lbl:'<i class="ti ti-tool"></i> Top técnico', val: topTecnico?topTecnico[1]:0, sub: topTecnico?topTecnico[0]:'–'}
+  ];
+  document.getElementById('kpi-row').innerHTML = kpis.map(k=>`
+    <div class="kpi ${k.cls}">
+      <div class="lbl">${k.lbl}</div>
+      <div class="val">${k.val}</div>
+      <div class="sub">${k.sub}</div>
+    </div>`).join('');
+
+  function min_max_sub(){
+    return total ? 'no período carregado' : '';
+  }
+}
+
+function renderWeekChart(rows=ROWS){
+  destroyChart('ch-week');
+  const series = weeklySeries(rows);
+  const labels = series.map(w=>{
+    const sun = new Date(w.monday); sun.setDate(sun.getDate()+6);
+    return fmtShort(w.monday)+' – '+fmtShort(sun);
+  });
+  charts['ch-week'] = new Chart(document.getElementById('ch-week'),{
+    type:'bar',
+    data:{ labels, datasets:[{
+      label:'Ordens abertas', data: series.map(w=>w.count),
+      backgroundColor:'#185fa5', borderRadius:6, borderSkipped:false,
+      order:2,
+      datalabels:{anchor:'end',align:'top',offset:2,color:'#0b3d63',font:{weight:'700',size:11.5}}
+    },{
+      type:'line', label:'Tendência', data: series.map(w=>w.count),
+      borderColor:'#c9843f', borderWidth:2, pointRadius:3, pointBackgroundColor:'#c9843f',
+      tension:.3, fill:false, order:1,
+      datalabels:{display:false}
+    }]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      layout:{padding:{top:18}},
+      plugins:{legend:{position:'top',labels:{boxWidth:10,font:{size:11}}}},
+      scales:{ y:{beginAtZero:true, ticks:{precision:0}}, x:{ticks:{font:{size:10.5}}} } }
+  });
+}
+
+function renderMonthChart(rows=ROWS){
+  destroyChart('ch-month');
+  const series = monthlySeries(rows);
+  const labels = series.map(m=>MONTH_NAMES[m.m]+'/'+m.y);
+  charts['ch-month'] = new Chart(document.getElementById('ch-month'),{
+    type:'bar',
+    data:{ labels, datasets:[{ label:'Ordens abertas', data: series.map(m=>m.count),
+      backgroundColor:'#6a3fc9', borderRadius:6, borderSkipped:false,
+      datalabels:{anchor:'end',align:'top',offset:2,color:'#3f2678',font:{weight:'700',size:12}} }] },
+    options:{ responsive:true, maintainAspectRatio:false,
+      layout:{padding:{top:18}},
+      plugins:{legend:{display:false}},
+      scales:{ y:{beginAtZero:true, ticks:{precision:0}} } }
+  });
+}
+
+function renderStatusDonut(rows=ROWS){
+  destroyChart('ch-status');
+  const concluded = rows.filter(isConcluded).length;
+  const open = rows.length - concluded;
+  charts['ch-status'] = new Chart(document.getElementById('ch-status'),{
+    type:'doughnut',
+    data:{ labels:['Concluídas','Em aberto'], datasets:[{ data:[concluded,open],
+      backgroundColor:['#0f6e56','#c9843f'], borderWidth:0,
+      datalabels:{color:'#fff',font:{weight:'700',size:14},formatter:(v)=>v} }] },
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'68%',
+      plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11.5}}}} }
+  });
+}
+
+function renderTipoChart(rows=ROWS){
+  destroyChart('ch-tipo');
+  const data = tipoBreakdown(rows);
+  const dl = {color:'#fff',font:{weight:'700',size:11.5},formatter:(v)=> v>0 ? v : ''};
+  charts['ch-tipo'] = new Chart(document.getElementById('ch-tipo'),{
+    type:'bar',
+    data:{ labels: data.map(x=>x[0]), datasets:[
+      {label:'Concluídas', data: data.map(x=>x[1].concluida), backgroundColor:'#0f6e56', borderRadius:5, borderSkipped:false, stack:'s', datalabels:dl},
+      {label:'Em aberto', data: data.map(x=>x[1].aberta), backgroundColor:'#c9843f', borderRadius:5, borderSkipped:false, stack:'s', datalabels:dl}
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'top',labels:{boxWidth:10,font:{size:11}}}},
+      scales:{ x:{stacked:true, ticks:{font:{size:11}}}, y:{stacked:true, beginAtZero:true, ticks:{precision:0}} } }
+  });
+}
+
+function renderRanking(containerId, field, topN, color, rows=ROWS){
+  const el = document.getElementById(containerId);
+  const data = rankBy(rows, field, topN);
+  if(!data.length){ el.innerHTML = '<div class="empty">Sem dados</div>'; return; }
+  const max = data[0][1];
+  el.innerHTML = data.map((d,i)=>`
+    <div class="rank-item">
+      <div class="rank-pos">${i+1}</div>
+      <div class="rank-name" title="${d[0]}">${d[0]}</div>
+      <div class="rank-bar-wrap"><div class="rank-bar" style="width:${(d[1]/max*100)}%;background:${color}"></div></div>
+      <div class="rank-val">${d[1]}</div>
+    </div>`).join('');
+}
+
+function renderTecnicoByTipo(rows=ROWS){
+  const el = document.getElementById('rank-tecnico-tipo');
+  const tipos = [...new Set(rows.map(r=>r.tipo))].filter(t=>t && t!=='Não informado');
+  // Ordena pelos tipos com mais ordens primeiro
+  tipos.sort((a,b)=> rows.filter(r=>r.tipo===b).length - rows.filter(r=>r.tipo===a).length);
+  if(!tipos.length){ el.innerHTML = '<div class="empty">Sem dados</div>'; return; }
+  el.innerHTML = tipos.map((tipo,ti)=>{
+    const rowsTipo = rows.filter(r=>r.tipo===tipo);
+    const data = rankBy(rowsTipo,'tecnico',6);
+    const color = tipoColor(tipo, ti);
+    const body = data.length
+      ? (()=>{
+          const max = data[0][1];
+          return data.map((d,i)=>`
+            <div class="rank-item">
+              <div class="rank-pos">${i+1}</div>
+              <div class="rank-name" title="${d[0]}">${d[0]}</div>
+              <div class="rank-bar-wrap"><div class="rank-bar" style="width:${(d[1]/max*100)}%;background:${color}"></div></div>
+              <div class="rank-val">${d[1]}</div>
+            </div>`).join('');
+        })()
+      : '<div class="empty" style="padding:14px 4px">Sem técnico registrado</div>';
+    return `<div>
+      <div class="tipo-col-title">
+        <span class="tipo-col-dot" style="background:${color}"></span>
+        ${tipo}
+        <span class="tipo-col-count">${rowsTipo.length} ordens</span>
+      </div>
+      <div class="rank-list">${body}</div>
+    </div>`;
+  }).join('');
+}
+
+// ========== DIAGNÓSTICO ==========
+let EFFICACY = new Map();
+
+function renderDiagnostico(rows=ROWS){
+  // A eficácia é sempre calculada sobre o histórico completo (para detectar
+  // reincidências corretamente mesmo quando ela ocorre em outro mês), mas a
+  // contagem exibida respeita o filtro de mês selecionado.
+  EFFICACY = computeEfficacy(ROWS, RECURRENCE_WINDOW);
+  const counts = {'Eficaz':0,'Reincidente':0,'Aguardando avaliação':0,'Em aberto':0};
+  rows.forEach(r=>{ const ef = EFFICACY.get(r.os); if(ef) counts[ef.status] = (counts[ef.status]||0)+1; });
+
+  document.getElementById('diag-stats').innerHTML = `
+    <div class="diag-stat diag-eficaz"><div class="n">${counts['Eficaz']}</div><div class="t">Eficazes</div></div>
+    <div class="diag-stat diag-reincidente"><div class="n">${counts['Reincidente']}</div><div class="t">Reincidentes</div></div>
+    <div class="diag-stat diag-aguardando"><div class="n">${counts['Aguardando avaliação']}</div><div class="t">Aguardando avaliação</div></div>
+    <div class="diag-stat diag-aberto"><div class="n">${counts['Em aberto']}</div><div class="t">Em aberto</div></div>
+  `;
+
+  // Categorias mais frequentes
+  destroyChart('ch-categoria');
+  const catCount = {};
+  rows.forEach(r=>{ catCount[r.categoria] = (catCount[r.categoria]||0)+1; });
+  const catEntries = Object.entries(catCount).sort((a,b)=>b[1]-a[1]);
+  charts['ch-categoria'] = new Chart(document.getElementById('ch-categoria'),{
+    type:'bar',
+    data:{ labels: catEntries.map(x=>x[0]), datasets:[{
+      label:'Ordens', data: catEntries.map(x=>x[1]),
+      backgroundColor: catEntries.map(x=>categoryInfo(x[0]).cor),
+      borderRadius:5, borderSkipped:false,
+      datalabels:{anchor:'end',align:'top',offset:2,color:'#0b0b0b',font:{weight:'700',size:11}}
+    }]},
+    options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      layout:{padding:{right:22}},
+      plugins:{legend:{display:false}},
+      scales:{ x:{beginAtZero:true, ticks:{precision:0}}, y:{ticks:{font:{size:10.5}}} } }
+  });
+
+  // Ranking de máquinas com reincidência
+  const reincCount = {};
+  rows.forEach(r=>{
+    const ef = EFFICACY.get(r.os);
+    if(ef && ef.status==='Reincidente') reincCount[r.maquina] = (reincCount[r.maquina]||0)+1;
+  });
+  const reincEntries = Object.entries(reincCount).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const elReinc = document.getElementById('rank-reincidencia');
+  if(!reincEntries.length){
+    elReinc.innerHTML = '<div class="empty" style="padding:16px 4px">Nenhuma reincidência detectada na janela atual 🎉</div>';
+  } else {
+    const max = reincEntries[0][1];
+    elReinc.innerHTML = reincEntries.map((d,i)=>`
+      <div class="rank-item">
+        <div class="rank-pos">${i+1}</div>
+        <div class="rank-name" title="${d[0]}">${d[0]}</div>
+        <div class="rank-bar-wrap"><div class="rank-bar" style="width:${(d[1]/max*100)}%;background:var(--danger)"></div></div>
+        <div class="rank-val">${d[1]}</div>
+      </div>`).join('');
+  }
+}
+
+function efficacyBadgeClass(status){
+  return {'Eficaz':'diag-eficaz','Reincidente':'diag-reincidente','Aguardando avaliação':'diag-aguardando','Em aberto':'diag-aberto'}[status] || 'diag-aguardando';
+}
+
+function openOsDetail(os){
+  const r = ROWS.find(x=>x.os===os);
+  if(!r) return;
+  const ef = EFFICACY.get(os) || {status:'—', motivo:''};
+  const cat = categoryInfo(r.categoria);
+  document.getElementById('detail-title').textContent = 'OS '+r.os+' — '+r.maquina;
+  document.getElementById('detail-body').innerHTML = `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+      <span class="badge" style="background:${cat.cor}22;color:${cat.cor}"><i class="ti ti-tag" style="margin-right:4px"></i>${r.categoria}</span>
+      <span class="badge diag-badge ${efficacyBadgeClass(ef.status)}">${ef.status}</span>
+    </div>
+    <table style="width:100%;font-size:12.5px;margin-bottom:14px">
+      <tr><td style="color:var(--text3);width:130px;padding:3px 0;vertical-align:top">Tipo</td><td>${r.tipo}</td></tr>
+      <tr><td style="color:var(--text3);padding:3px 0;vertical-align:top">Setor</td><td>${r.setor}</td></tr>
+      <tr><td style="color:var(--text3);padding:3px 0;vertical-align:top">Aberto por</td><td>${r.operAbertura}</td></tr>
+      <tr><td style="color:var(--text3);padding:3px 0;vertical-align:top">Técnico</td><td>${r.tecnico}</td></tr>
+      <tr><td style="color:var(--text3);padding:3px 0;vertical-align:top">Abertura</td><td>${r.dataAbertura?fmtShort(r.dataAbertura)+'/'+r.dataAbertura.getFullYear():'–'}</td></tr>
+      <tr><td style="color:var(--text3);padding:3px 0;vertical-align:top">Fechamento</td><td>${r.dataFechamento?fmtShort(r.dataFechamento)+'/'+r.dataFechamento.getFullYear():'–'}</td></tr>
+    </table>
+    <div style="margin-bottom:12px"><div class="detail-lbl">Problema apresentado</div><div class="detail-txt">${r.problema||'—'}</div></div>
+    <div style="margin-bottom:12px"><div class="detail-lbl">Solução aplicada</div><div class="detail-txt">${r.solucao||'—'}</div></div>
+    <div style="margin-bottom:12px"><div class="detail-lbl">Observação técnica</div><div class="detail-txt">${r.obsTecnica||'—'}</div></div>
+    <div style="margin-bottom:12px"><div class="detail-lbl">Avaliação de eficácia</div><div class="detail-txt">${ef.motivo||'—'}</div></div>
+    <div>
+      <div class="detail-lbl">Dicas técnicas sugeridas (${r.categoria})</div>
+      <ul style="margin:6px 0 0 18px;font-size:12.5px;color:var(--text2);line-height:1.6">
+        ${cat.dicas.map(d=>`<li>${d}</li>`).join('')}
+      </ul>
+    </div>
+    <div style="margin-top:14px;font-size:11px;color:var(--text3);border-top:1px solid var(--border);padding-top:10px">
+      <i class="ti ti-info-circle"></i> Sugestões geradas automaticamente por regras a partir de palavras-chave. Não substituem o manual do fabricante nem o diagnóstico presencial do técnico.
+    </div>
+  `;
+  document.getElementById('modal-detail').classList.add('open');
+}
+function closeOsDetail(){ document.getElementById('modal-detail').classList.remove('open'); }
+function closeOsDetailBg(ev){ if(ev.target.id==='modal-detail') closeOsDetail(); }
+
+// ========== TABELA BRUTA ==========
+function toggleRaw(){
+  const body = document.getElementById('raw-body');
+  const toggle = document.getElementById('raw-toggle');
+  const isHidden = body.classList.contains('hidden');
+  body.classList.toggle('hidden');
+  toggle.classList.toggle('closed', !isHidden);
+}
+function populateRawFilters(rows=ROWS){
+  const tipos = [...new Set(rows.map(r=>r.tipo))].sort();
+  const statuses = [...new Set(rows.map(r=>r.status))].sort();
+  document.getElementById('raw-f-tipo').innerHTML = '<option value="">Todos os tipos</option>' + tipos.map(t=>`<option>${t}</option>`).join('');
+  document.getElementById('raw-f-status').innerHTML = '<option value="">Todos os status</option>' + statuses.map(s=>`<option>${s}</option>`).join('');
+}
+function renderRawTable(rows=ROWS){
+  const tb = document.getElementById('raw-tbody');
+  const em = document.getElementById('raw-empty');
+  const q = (document.getElementById('raw-search').value||'').toLowerCase().trim();
+  const fTipo = document.getElementById('raw-f-tipo').value;
+  const fStatus = document.getElementById('raw-f-status').value;
+  let list = rows.filter(r=>{
+    if(fTipo && r.tipo!==fTipo) return false;
+    if(fStatus && r.status!==fStatus) return false;
+    if(q){
+      const hay = [r.os,r.maquina,r.operAbertura,r.tecnico,r.problema,r.setor].join(' ').toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  list = list.slice().sort((a,b)=>(b.dataAbertura?b.dataAbertura.getTime():0)-(a.dataAbertura?a.dataAbertura.getTime():0));
+  if(!list.length){ tb.innerHTML=''; em.style.display=''; return; }
+  em.style.display='none';
+  const statusColors = {'concluída':['#e1f5ee','#0f6e56'],'aberta':['#faeeda','#854f0b'],'em análise':['#e6f1fb','#185fa5']};
+  tb.innerHTML = list.map(r=>{
+    const sc = statusColors[r.status.toLowerCase()] || ['#f1efe8','#5f5e5a'];
+    const cat = categoryInfo(r.categoria);
+    const ef = EFFICACY.get(r.os) || {status:'—'};
+    return `<tr class="raw-row" onclick="openOsDetail('${r.os}')">
+      <td style="font-weight:500">${r.os}</td>
+      <td>${r.dataAbertura ? fmtShort(r.dataAbertura)+'/'+r.dataAbertura.getFullYear() : '–'}</td>
+      <td>${r.maquina}</td>
+      <td>${r.tipo}</td>
+      <td>${r.operAbertura}</td>
+      <td>${r.tecnico}</td>
+      <td><span class="badge" style="background:${sc[0]};color:${sc[1]}">${r.status}</span></td>
+      <td>${r.setor}</td>
+      <td>${r.diasAberto!==null ? r.diasAberto : '–'}</td>
+      <td><span class="badge" style="background:${cat.cor}22;color:${cat.cor}">${r.categoria}</span></td>
+      <td><span class="badge diag-badge ${efficacyBadgeClass(ef.status)}">${ef.status}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ========== IMPRESSÃO ==========
+function printDashboard(){
+  Object.values(charts).forEach(c=>c.resize());
+  setTimeout(()=>window.print(), 150);
+}
+window.addEventListener('beforeprint', ()=>{ Object.values(charts).forEach(c=>c.resize()); });
+window.addEventListener('afterprint', ()=>{ Object.values(charts).forEach(c=>c.resize()); });
+
+// ========== INIT ==========
+(function init(){
+  try{
+    const saved = localStorage.getItem(STORE_KEY);
+    if(saved){
+      const parsed = JSON.parse(saved);
+      ROWS = (parsed.rows||[]).map(r=>({
+        ...r,
+        dataAbertura: r.dataAbertura ? new Date(r.dataAbertura) : null,
+        dataFechamento: r.dataFechamento ? new Date(r.dataFechamento) : null
+      }));
+      LOADED_FILES = parsed.files || (parsed.fileName ? [{fileName:parsed.fileName, loadedAt:parsed.loadedAt, added:ROWS.length, updated:0}] : []);
+      if(ROWS.length){
+        const last = LOADED_FILES[LOADED_FILES.length-1];
+        document.getElementById('file-info').style.display='';
+        document.getElementById('file-info').innerHTML = `<i class="ti ti-file-check" style="color:var(--success)"></i> <b>${last?last.fileName:'dados salvos'}</b> (último arquivo) · ${ROWS.length} ordens no total · ${LOADED_FILES.length} arquivo(s) carregado(s)`;
+        renderAll();
+      }
+    }
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
